@@ -89,10 +89,38 @@ label{display:block;font-size:10px;font-weight:800;letter-spacing:1.5px;text-tra
 <section id="drive" class="screen">
  <div class="panel">
   <div class="row"><div><div class="muted">CURRENT STAGE</div><strong id="driveStage">No stage loaded</strong></div><button class="fit" onclick="showScreen('saved')">Choose stage</button></div>
+  <div class="row" style="margin-top:10px"><button onclick="fitDriveRoute()">Show full route</button><button onclick="locateGPS()">Start / resume GPS follow</button></div>
+  <div id="driveMap" style="height:42vh;min-height:270px;border-radius:12px;border:1px solid var(--line);overflow:hidden;background:#26313b;margin-top:10px"></div>
+  <p class="hint" id="driveMapStatus">Load a stage to see its route. Start GPS to follow the vehicle position.</p>
+  <div class="panel" style="margin:10px 0 0;background:#171d23">
+   <label>CO-DRIVER MODE</label>
+   <div class="row">
+    <button id="manualModeBtn" class="active" onclick="setDriveMode('manual')">REAL CO-DRIVER</button>
+    <button id="soloModeBtn" onclick="setDriveMode('solo')">SOLO / AUTO CALL-OUTS</button>
+   </div>
+   <div id="soloSettings" class="hidden">
+    <label>Text-to-speech voice preference</label>
+    <div class="row">
+     <select id="voiceGender" onchange="refreshVoices()"><option value="female">Female voice</option><option value="male">Male voice</option></select>
+     <select id="voiceChoice" aria-label="Available speech voice"></select>
+    </div>
+    <label>Call-out distance before each note</label>
+    <select id="calloutDistance">
+     <option value="75">75 metres</option><option value="100">100 metres</option><option value="150" selected>150 metres</option><option value="200">200 metres</option><option value="300">300 metres</option><option value="500">500 metres</option>
+    </select>
+    <div class="row" style="margin-top:9px">
+     <button class="primary" id="soloStartBtn" onclick="startSoloMode()">START SOLO CALLOUTS</button>
+     <button onclick="stopSoloMode()">STOP</button>
+     <button onclick="resetSoloCallouts()">RESET CALLOUTS</button>
+    </div>
+    <p class="hint" id="soloStatus">Solo mode is stopped. Start it to enable GPS-triggered spoken notes.</p>
+    <p class="hint">Voice choices depend on the voices installed in iPadOS. Keep the app open and the iPad awake during a run.</p>
+   </div>
+  </div>
   <div class="spacer"></div><div class="drive-count" id="driveCount">Note 0 of 0</div>
   <div class="big-note" id="driveNote">Load a stage to begin</div>
   <div class="row"><button onclick="previousNote()">Previous</button><button class="primary" onclick="nextNote()">Next note</button></div>
-  <p class="hint" style="text-align:center">Manual advancement only. No automatic alerts, beeps, or note changes.</p>
+  <p class="hint" id="driveModeHint" style="text-align:center">Real co-driver mode: notes advance only when the co-driver taps Next.</p>
  </div>
  <div class="panel"><div class="row"><button onclick="locateGPS()">Start GPS display</button><span class="muted" id="gpsReadout">GPS position not active</span></div></div>
 </section>
@@ -101,10 +129,10 @@ label{display:block;font-size:10px;font-weight:800;letter-spacing:1.5px;text-tra
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const ROUTES_KEY='rally-route-library-v1', PHRASES_KEY='rally-pace-note-library-v1';
-let stage={name:'',points:[],notes:[],geometry:[],distance:0}, routes=load(ROUTES_KEY,[]), phrases=load(PHRASES_KEY,['left 1','left 2','left 3','left 4','left 5','right 1','right 2','right 3','right 4','right 5','crest','jump','caution','keep in','opens','tightens','long','short','into','over finish']), map, markers=[],line=null,gpsWatch=null,driveIndex=0;
+let stage={name:'',points:[],notes:[],geometry:[],distance:0}, routes=load(ROUTES_KEY,[]), phrases=load(PHRASES_KEY,['left 1','left 2','left 3','left 4','left 5','right 1','right 2','right 3','right 4','right 5','crest','jump','caution','keep in','opens','tightens','long','short','into','over finish']), map, markers=[],line=null,gpsWatch=null,driveIndex=0,driveMap=null,driveRouteLayer=null,drivePointMarkers=[],driveGpsMarker=null,lastGpsPosition=null,driveMode='manual',soloRunning=false,soloTriggered=new Set(),availableVoices=[];
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
 function persist(){localStorage.setItem(ROUTES_KEY,JSON.stringify(routes));localStorage.setItem(PHRASES_KEY,JSON.stringify(phrases))}
-function showScreen(s){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(s).classList.add('active');['Build','Saved','Drive'].forEach(n=>document.getElementById('tab'+n).classList.toggle('active',n.toLowerCase()===s));if(s==='saved')renderSaved();if(s==='drive')renderDrive();setTimeout(()=>map&&map.invalidateSize(),150)}
+function showScreen(s){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(s).classList.add('active');['Build','Saved','Drive'].forEach(n=>document.getElementById('tab'+n).classList.toggle('active',n.toLowerCase()===s));if(s==='saved')renderSaved();if(s==='drive'){renderDrive();setTimeout(()=>{initDriveMap();drawDriveMap();if(lastGpsPosition)updateDriveGps(lastGpsPosition.lat,lastGpsPosition.lon)},180)}setTimeout(()=>map&&map.invalidateSize(),150)}
 function initMap(){map=L.map('map').setView([40.9,-98.3],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);map.on('click',e=>{stage.points.push([e.latlng.lat,e.latlng.lng]);stage.geometry=[];drawMap();renderPoints()})}
 function drawMap(){markers.forEach(m=>map.removeLayer(m));markers=[];if(line){map.removeLayer(line);line=null}stage.points.forEach((p,i)=>{let icon=L.divIcon({className:'',html:'<div class="tactical-marker">'+(i+1)+'</div>',iconSize:[30,36],iconAnchor:[15,18],popupAnchor:[0,-18]});let note=stage.notes.find(n=>n.point===i);let noteText=note?escapeHTML(note.text):'NO NOTE ASSIGNED';let popup='<div class="point-popup"><strong>ROUTE POINT '+String(i+1).padStart(2,'0')+'</strong><div class="popup-note">'+noteText+'</div><button type="button" onclick="editNote('+i+')" class="popup-edit">EDIT PACE NOTE</button></div>';let m=L.marker(p,{icon,keyboard:false}).addTo(map).bindPopup(popup);markers.push(m)});let coords=stage.geometry.length?stage.geometry:stage.points;if(coords.length>1)line=L.polyline(coords,{color:'#f4c542',weight:5,opacity:.95}).addTo(map);if(stage.points.length)map.fitBounds(L.latLngBounds(stage.points),{padding:[25,25]});document.getElementById('routeInfo').textContent=stage.points.length+' points · '+(stage.distance?((stage.distance/1000).toFixed(2)+' km routed'): 'Not road-routed yet')}
 function renderPoints(){let el=document.getElementById('pointsList');el.innerHTML='';stage.points.forEach((p,i)=>{let note=stage.notes.find(n=>n.point===i);let d=document.createElement('div');d.className='point';d.innerHTML=`<div class="pointnum">${i+1}</div><div><div class="note">${escapeHTML(note?note.text:'No note assigned')}</div><div class="muted">${p[0].toFixed(5)}, ${p[1].toFixed(5)}</div></div><button class="fit" onclick="editNote(${i})">Note</button>`;el.appendChild(d)})}
@@ -126,14 +154,100 @@ function undoPoint(){stage.points.pop();stage.notes=stage.notes.filter(n=>n.poin
 function clearPoints(){if(!confirm('Clear all route points and notes?'))return;stage.points=[];stage.notes=[];stage.geometry=[];stage.distance=0;drawMap();renderPoints()}
 async function routeRoad(){if(stage.points.length<2){alert('Add at least two route points.');return}let coords=stage.points.map(p=>p[1]+','+p[0]).join(';');let url='https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false';document.getElementById('routeInfo').textContent='Requesting road route…';try{let res=await fetch(url);if(!res.ok)throw Error('Routing service unavailable');let data=await res.json();if(data.code!=='Ok'||!data.routes?.length)throw Error('No road route returned');stage.geometry=data.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);stage.distance=data.routes[0].distance; if(data.waypoints?.length)stage.points=data.waypoints.map(w=>[w.location[1],w.location[0]]);drawMap();renderPoints()}catch(e){stage.geometry=[];stage.distance=0;drawMap();alert('Road routing did not work this time. Your points are still saved; the map will show straight connections. '+e.message)}}
 async function searchPlace(){let q=document.getElementById('placeSearch').value.trim();if(!q)return;try{let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));let d=await r.json();if(!d.length)throw Error('No match');map.setView([+d[0].lat,+d[0].lon],15)}catch(e){alert('Place search failed. Check your connection and try again.')}}
-function locateGPS(){if(!navigator.geolocation){alert('GPS is not available in this browser.');return}document.getElementById('gpsStatus').textContent='GPS locating…';if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=navigator.geolocation.watchPosition(pos=>{let lat=pos.coords.latitude,lon=pos.coords.longitude;document.getElementById('gpsStatus').textContent='GPS active';document.getElementById('gpsReadout').textContent=lat.toFixed(5)+', '+lon.toFixed(5)+' · ±'+Math.round(pos.coords.accuracy)+' m';if(map&&!window.gpsMarker){window.gpsMarker=L.circleMarker([lat,lon],{radius:8,color:'#56d68b'}).addTo(map)}else if(window.gpsMarker)window.gpsMarker.setLatLng([lat,lon])},err=>{document.getElementById('gpsStatus').textContent='GPS unavailable';alert('GPS error: '+err.message)},{enableHighAccuracy:true,maximumAge:3000,timeout:15000})}
+function locateGPS(){if(!navigator.geolocation){alert('GPS is not available in this browser.');return}document.getElementById('gpsStatus').textContent='GPS locating…';if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=navigator.geolocation.watchPosition(pos=>{let lat=pos.coords.latitude,lon=pos.coords.longitude;lastGpsPosition={lat,lon,accuracy:pos.coords.accuracy};document.getElementById('gpsStatus').textContent='GPS active';document.getElementById('gpsReadout').textContent=lat.toFixed(5)+', '+lon.toFixed(5)+' · ±'+Math.round(pos.coords.accuracy)+' m';if(map&&!window.gpsMarker){window.gpsMarker=L.circleMarker([lat,lon],{radius:8,color:'#56d68b'}).addTo(map)}else if(window.gpsMarker)window.gpsMarker.setLatLng([lat,lon]);updateDriveGps(lat,lon);checkSoloCallouts(lat,lon)},err=>{document.getElementById('gpsStatus').textContent='GPS unavailable';document.getElementById('driveMapStatus').textContent='GPS unavailable: '+err.message;alert('GPS error: '+err.message)},{enableHighAccuracy:true,maximumAge:3000,timeout:15000})}
+
+function initDriveMap(){if(driveMap||!window.L)return;driveMap=L.map('driveMap',{zoomControl:true}).setView([40.9,-98.3],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(driveMap);driveMap.whenReady(()=>drawDriveMap())}
+function drawDriveMap(){if(!driveMap)return;drivePointMarkers.forEach(m=>driveMap.removeLayer(m));drivePointMarkers=[];if(driveRouteLayer){driveMap.removeLayer(driveRouteLayer);driveRouteLayer=null}let route=stage.geometry&&stage.geometry.length?stage.geometry:stage.points;if(route&&route.length>1)driveRouteLayer=L.polyline(route,{color:'#f4c542',weight:5,opacity:.95}).addTo(driveMap);(stage.points||[]).forEach((pt,i)=>{let icon=L.divIcon({className:'',html:'<div class="tactical-marker">'+(i+1)+'</div>',iconSize:[30,36],iconAnchor:[15,18]});let m=L.marker(pt,{icon,keyboard:false}).addTo(driveMap);drivePointMarkers.push(m)});if(lastGpsPosition){updateDriveGps(lastGpsPosition.lat,lastGpsPosition.lon)}else if(route&&route.length){if(route.length===1)driveMap.setView(route[0],15);else driveMap.fitBounds(L.latLngBounds(route),{padding:[25,25]})}document.getElementById('driveMapStatus').textContent=(stage.points||[]).length?'Stage route shown · '+stage.points.length+' numbered points. GPS follow is ready.':'No route points in this stage yet.';setTimeout(()=>driveMap.invalidateSize(),100)}
+function updateDriveGps(lat,lon){if(!driveMap)return;if(!driveGpsMarker){driveGpsMarker=L.circleMarker([lat,lon],{radius:9,color:'#fff',weight:2,fillColor:'#54d68b',fillOpacity:1}).addTo(driveMap).bindPopup('CURRENT VEHICLE POSITION')}else driveGpsMarker.setLatLng([lat,lon]);driveMap.panTo([lat,lon],{animate:true,duration:.35});document.getElementById('driveMapStatus').textContent='GPS follow active · map centered on vehicle · pace notes remain manual.'}
+function fitDriveRoute(){if(!driveMap){initDriveMap()}if(!driveMap)return;let pts=stage.geometry&&stage.geometry.length?stage.geometry:stage.points;if(pts&&pts.length){driveMap.fitBounds(L.latLngBounds(pts),{padding:[25,25]});document.getElementById('driveMapStatus').textContent='Showing full stage route. Start GPS follow to track the vehicle.'}else document.getElementById('driveMapStatus').textContent='No route points to display.'}
 function sortedNotes(){return [...stage.notes].sort((a,b)=>a.point-b.point)}
+function setDriveMode(mode){
+ driveMode=mode;
+ document.getElementById('manualModeBtn').classList.toggle('active',mode==='manual');
+ document.getElementById('soloModeBtn').classList.toggle('active',mode==='solo');
+ document.getElementById('soloSettings').classList.toggle('hidden',mode!=='solo');
+ document.getElementById('driveModeHint').textContent=mode==='manual'?'Real co-driver mode: notes advance only when the co-driver taps Next.':'Solo mode: GPS proximity triggers spoken pace notes. Manual Next / Previous remain available.';
+ if(mode==='manual')stopSoloMode();
+}
+function refreshVoices(){
+ if(!('speechSynthesis' in window)){document.getElementById('soloStatus').textContent='Text-to-speech is not available in this browser.';return}
+ availableVoices=window.speechSynthesis.getVoices()||[];
+ const gender=document.getElementById('voiceGender').value;
+ const sel=document.getElementById('voiceChoice');
+ const previous=sel.value;
+ sel.innerHTML='';
+ const preferred=availableVoices.filter(v=>new RegExp(gender==='female'?'female|woman|samantha|victoria|karen|moira|tessa|ava|siri.*female':'male|man|daniel|alex|fred|lee|tom|siri.*male','i').test(v.name+' '+v.voiceURI));
+ const list=preferred.length?preferred:availableVoices;
+ list.forEach(v=>{let o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+(v.lang?' ('+v.lang+')':'');sel.appendChild(o)});
+ if([...sel.options].some(o=>o.value===previous))sel.value=previous;
+ if(!availableVoices.length)sel.innerHTML='<option value="">No voices reported yet</option>';
+}
+function chosenVoice(){
+ if(!availableVoices.length)availableVoices=window.speechSynthesis.getVoices()||[];
+ const uri=document.getElementById('voiceChoice').value;
+ return availableVoices.find(v=>v.voiceURI===uri)||availableVoices[0]||null;
+}
+function speakCallout(text){
+ if(!('speechSynthesis' in window)){document.getElementById('soloStatus').textContent='Speech synthesis is unavailable; use manual mode.';return}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ const voice=chosenVoice();
+ if(voice)utterance.voice=voice;
+ utterance.rate=0.94;utterance.pitch=1;
+ utterance.onstart=()=>{document.getElementById('soloStatus').textContent='Speaking: '+text};
+ utterance.onend=()=>{document.getElementById('soloStatus').textContent='Solo call-outs active · waiting for next note point.'};
+ utterance.onerror=()=>{document.getElementById('soloStatus').textContent='Speech playback failed. Check iPad sound and voice settings.'};
+ window.speechSynthesis.speak(utterance);
+}
+function startSoloMode(){
+ refreshVoices();
+ if(!stage.points||!stage.points.length||!stage.notes||!stage.notes.length){alert('Load a stage with route points and pace notes before starting solo call-outs.');return}
+ if(!('speechSynthesis' in window)){alert('This browser does not support text-to-speech.');return}
+ // Prime speech output from the user gesture; actual notes are spoken only near their route points.
+ window.speechSynthesis.cancel();
+ soloRunning=true;
+ document.getElementById('soloStatus').textContent='Solo call-outs armed. Waiting for GPS position.';
+ if(!lastGpsPosition)locateGPS();
+ else checkSoloCallouts(lastGpsPosition.lat,lastGpsPosition.lon);
+}
+function stopSoloMode(){
+ soloRunning=false;
+ if('speechSynthesis' in window)window.speechSynthesis.cancel();
+ const status=document.getElementById('soloStatus');if(status)status.textContent='Solo call-outs stopped.';
+}
+function resetSoloCallouts(){
+ soloTriggered.clear();
+ document.getElementById('soloStatus').textContent='Call-out history reset. Unpassed notes can be called again.';
+ if(lastGpsPosition&&soloRunning)checkSoloCallouts(lastGpsPosition.lat,lastGpsPosition.lon);
+}
+function metersBetween(a,b){
+ const rad=x=>x*Math.PI/180, R=6371000;
+ const dLat=rad(b[0]-a[0]),dLon=rad(b[1]-a[1]),lat1=rad(a[0]),lat2=rad(b[0]);
+ const q=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+ return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));
+}
+function checkSoloCallouts(lat,lon){
+ if(!soloRunning||driveMode!=='solo')return;
+ const threshold=Number(document.getElementById('calloutDistance').value)||150;
+ const notes=sortedNotes();
+ // Call notes in stage order: never jump ahead to a later point just because it is geographically closer.
+ const i=notes.findIndex((n,index)=>!soloTriggered.has(index));
+ if(i>=0){
+  const n=notes[i],distance=metersBetween([lat,lon],stage.points[n.point]||[lat,lon]);
+  if(distance>threshold)return;
+  const hit={n,i},pointNumber=hit.n.point+1;
+  soloTriggered.add(hit.i);
+  driveIndex=hit.i;
+  renderDrive();
+  speakCallout('Point '+pointNumber+'. '+hit.n.text);
+ }
+}
 function renderDrive(){document.getElementById('driveStage').textContent=stage.name||'No stage loaded';let ns=sortedNotes();if(!ns.length){document.getElementById('driveNote').textContent='No pace notes in this stage';document.getElementById('driveCount').textContent='Note 0 of 0';return}driveIndex=Math.max(0,Math.min(driveIndex,ns.length-1));document.getElementById('driveNote').textContent=ns[driveIndex].text;document.getElementById('driveCount').textContent='Note '+(driveIndex+1)+' of '+ns.length+' · Point '+(ns[driveIndex].point+1)}
 function nextNote(){driveIndex=Math.min(driveIndex+1,sortedNotes().length-1);renderDrive()}
 function previousNote(){driveIndex=Math.max(0,driveIndex-1);renderDrive()}
 function exportStage(){stage.name=document.getElementById('stageName').value.trim()||stage.name||'Untitled stage';let blob=new Blob([JSON.stringify(stage,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(stage.name.replace(/[^a-z0-9-_]/gi,'_')||'stage')+'.json';a.click();URL.revokeObjectURL(a.href)}
 function importStage(ev){let f=ev.target.files[0];if(!f)return;let reader=new FileReader();reader.onload=()=>{try{let obj=JSON.parse(reader.result);if(!Array.isArray(obj.points)||!Array.isArray(obj.notes))throw Error('Invalid stage file');stage={...obj,geometry:obj.geometry||[],distance:obj.distance||0};document.getElementById('stageName').value=stage.name||'';drawMap();renderPoints()}catch(e){alert('Could not import this stage file: '+e.message)}};reader.readAsText(f);ev.target.value=''}
 if('serviceWorker'in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-initMap();refreshPhraseSelect();renderPoints();
+initMap();refreshPhraseSelect();renderPoints();refreshVoices();if('speechSynthesis' in window)window.speechSynthesis.onvoiceschanged=refreshVoices;
 </script>
 </body></html>
