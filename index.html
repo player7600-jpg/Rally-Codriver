@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#15191f">
+<meta name="theme-color" content="#20252b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rally Co-Driver">
@@ -12,22 +12,24 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <title>Rally Co-Driver</title>
 <style>
-:root{color-scheme:dark;--bg:#101419;--panel:#1a2129;--panel2:#232d37;--line:#34414e;--text:#f4f6f8;--muted:#aab5c0;--accent:#f2b84b;--danger:#e46d68}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
-header{position:sticky;top:0;z-index:1000;background:#15191fee;border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;justify-content:space-between}
-h1{font-size:18px;margin:0;font-weight:750}.sub{font-size:11px;color:var(--muted);margin-top:2px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:10px;background:var(--bg);position:sticky;top:55px;z-index:900}
-button,.btn,select,input,textarea{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:11px}
-button{font-weight:650;cursor:pointer}button.primary{background:var(--accent);color:#171717;border-color:var(--accent)}button.active{border-color:var(--accent);color:var(--accent)}button.danger{border-color:var(--danger);color:#ffaaa5}
+:root{color-scheme:dark;--bg:#171b20;--panel:#242a30;--panel2:#303840;--line:#4a535c;--text:#f0f2f3;--muted:#aab1b8;--accent:#f4c542;--danger:#d96b63}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#171b20 0%,#1d2329 55%,#171b20 100%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:1000;background:#20252bf2;border-bottom:2px solid var(--accent);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;justify-content:space-between}
+h1{font-size:18px;margin:0;font-weight:850;letter-spacing:1.1px;text-transform:uppercase}.sub{font-size:10px;color:var(--muted);margin-top:3px;letter-spacing:1.8px;text-transform:uppercase}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:10px;background:#1b2026;position:sticky;top:55px;z-index:900;border-bottom:1px solid #3c444c}
+button,.btn,select,input,textarea{font:inherit;border-radius:5px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:11px}
+button{font-weight:750;letter-spacing:.35px;cursor:pointer;text-transform:uppercase;font-size:12px}button.primary{background:var(--accent);color:#171717;border-color:var(--accent)}button.active{border-color:var(--accent);color:var(--accent)}button.danger{border-color:var(--danger);color:#ffaaa5}
 nav button{padding:12px 5px}.screen{display:none;padding:12px;max-width:1000px;margin:auto}.screen.active{display:block}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.panel{background:linear-gradient(145deg,#272e35,#22282e);border:1px solid var(--line);border-left:3px solid #68727c;border-radius:7px;padding:12px;margin-bottom:12px;box-shadow:0 5px 16px #0003}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:0}.row .fit{flex:0 0 auto}
-label{display:block;font-size:12px;color:var(--muted);margin:8px 0 5px}input,select,textarea{width:100%;background:#111820}textarea{min-height:65px;resize:vertical}
-#map{height:43vh;min-height:260px;border-radius:12px;border:1px solid var(--line);overflow:hidden;background:#26313b}
+label{display:block;font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent);margin:8px 0 5px}input,select,textarea{width:100%;background:#111820}textarea{min-height:65px;resize:vertical}
+#map{height:43vh;min-height:260px;border-radius:5px;border:2px solid #59636c;overflow:hidden;background:#303840}
+.tactical-marker{width:30px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#171b20;border:2px solid #171b20;outline:2px solid var(--accent);font-size:14px;font-weight:950;line-height:1;clip-path:polygon(50% 0%,92% 22%,92% 78%,50% 100%,8% 78%,8% 22%);text-shadow:none;box-shadow:0 2px 7px #000b}
+.leaflet-div-icon{background:transparent;border:0}
 .hint{font-size:12px;color:var(--muted);line-height:1.45}.point{display:grid;grid-template-columns:42px 1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.point:last-child{border:0}
 .pointnum{background:var(--accent);color:#171717;border-radius:8px;padding:8px;text-align:center;font-weight:800}
 .note{font-size:13px;color:#dbe2e8;white-space:pre-wrap}.pill{font-size:11px;color:var(--accent);border:1px solid #80642d;border-radius:30px;padding:3px 8px}
-.route-card{padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:#151c23}
+.route-card{padding:12px;border:1px solid var(--line);border-radius:5px;margin:8px 0;background:#1b2127}
 .route-card h3{margin:0 0 5px;font-size:16px}.muted{color:var(--muted);font-size:12px}
 .big-note{font-size:clamp(25px,5vw,42px);font-weight:800;line-height:1.15;min-height:110px;display:flex;align-items:center;justify-content:center;text-align:center;padding:15px}
 .drive-count{text-align:center;color:var(--muted);font-size:13px}
@@ -97,7 +99,7 @@ function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){re
 function persist(){localStorage.setItem(ROUTES_KEY,JSON.stringify(routes));localStorage.setItem(PHRASES_KEY,JSON.stringify(phrases))}
 function showScreen(s){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(s).classList.add('active');['Build','Saved','Drive'].forEach(n=>document.getElementById('tab'+n).classList.toggle('active',n.toLowerCase()===s));if(s==='saved')renderSaved();if(s==='drive')renderDrive();setTimeout(()=>map&&map.invalidateSize(),150)}
 function initMap(){map=L.map('map').setView([40.9,-98.3],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);map.on('click',e=>{stage.points.push([e.latlng.lat,e.latlng.lng]);stage.geometry=[];drawMap();renderPoints()})}
-function drawMap(){markers.forEach(m=>map.removeLayer(m));markers=[];if(line){map.removeLayer(line);line=null}stage.points.forEach((p,i)=>{let m=L.marker(p).addTo(map).bindPopup('Point '+(i+1));markers.push(m)});let coords=stage.geometry.length?stage.geometry:stage.points;if(coords.length>1)line=L.polyline(coords,{color:'#f2b84b',weight:5}).addTo(map);if(stage.points.length)map.fitBounds(L.latLngBounds(stage.points),{padding:[25,25]});document.getElementById('routeInfo').textContent=stage.points.length+' points · '+(stage.distance?((stage.distance/1000).toFixed(2)+' km routed'): 'Not road-routed yet')}
+function drawMap(){markers.forEach(m=>map.removeLayer(m));markers=[];if(line){map.removeLayer(line);line=null}stage.points.forEach((p,i)=>{let icon=L.divIcon({className:'',html:'<div class="tactical-marker">'+(i+1)+'</div>',iconSize:[30,36],iconAnchor:[15,18],popupAnchor:[0,-18]});let m=L.marker(p,{icon,keyboard:false}).addTo(map).bindPopup('ROUTE POINT '+String(i+1).padStart(2,'0'));markers.push(m)});let coords=stage.geometry.length?stage.geometry:stage.points;if(coords.length>1)line=L.polyline(coords,{color:'#f4c542',weight:5,opacity:.95}).addTo(map);if(stage.points.length)map.fitBounds(L.latLngBounds(stage.points),{padding:[25,25]});document.getElementById('routeInfo').textContent=stage.points.length+' points · '+(stage.distance?((stage.distance/1000).toFixed(2)+' km routed'): 'Not road-routed yet')}
 function renderPoints(){let el=document.getElementById('pointsList');el.innerHTML='';stage.points.forEach((p,i)=>{let note=stage.notes.find(n=>n.point===i);let d=document.createElement('div');d.className='point';d.innerHTML=`<div class="pointnum">${i+1}</div><div><div class="note">${escapeHTML(note?note.text:'No note assigned')}</div><div class="muted">${p[0].toFixed(5)}, ${p[1].toFixed(5)}</div></div><button class="fit" onclick="editNote(${i})">Note</button>`;el.appendChild(d)})}
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function editNote(i){let old=stage.notes.find(n=>n.point===i);let v=prompt('Pace note for point '+(i+1),old?old.text:'');if(v===null)return;stage.notes=stage.notes.filter(n=>n.point!==i);if(v.trim())stage.notes.push({point:i,text:v.trim()});renderPoints()}
